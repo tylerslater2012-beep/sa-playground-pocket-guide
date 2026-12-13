@@ -1,10 +1,12 @@
 /* SA Playground Handbook service worker: offline, cache-first for same-origin GETs. */
-const CACHE = 'sa-playground-v1';
-const CORE = ['./', './index.html', './manifest.json', './icon.svg'];
+const CACHE = 'sa-playground-v2';
+const CORE = ['./', './index.html', './manifest.json', './icon.svg', './image.png', './image-1.png', './image-2.png', './image-3.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(CORE)).then(() => self.skipWaiting())
+    caches.open(CACHE)
+      .then((cache) => Promise.all(CORE.map((u) => cache.add(u).catch(() => null))))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -26,11 +28,13 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('./index.html', copy));
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put('./index.html', copy));
+          }
           return res;
         })
-        .catch(() => caches.match('./index.html'))
+        .catch(() => caches.match('./index.html').then((r) => r || caches.match('./')))
     );
     return;
   }
